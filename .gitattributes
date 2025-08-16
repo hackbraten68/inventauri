@@ -1,0 +1,21 @@
+# Ensure consistent line endings across OS
+* text=auto eol=lf
+
+# Treat these as binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+
+# Lock files are per package manager, no need to normalize line endings
+package-lock.json -text
+yarn.lock -text
+pnpm-lock.yaml -text
+
+# Mark SQL as text (helps with diffs)
+*.sql text diff=sql
+
+# Markdown & docs
+*.md text diff=markdown
