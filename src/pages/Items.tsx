@@ -1,23 +1,143 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listItems, createItem, adjustStock } from '../api/items'
 import ItemForm from '../components/ItemForm'
+import CSVImport from '../components/CSVImport'
+import { exportToCSV } from '../lib/csv'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Plus, Minus, AlertTriangle } from 'lucide-react'
+import { Plus, Minus, AlertTriangle, Download, Upload, Search, Filter } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { Input } from '@/components/ui/input'
 
 export default function Items() {
+  const [showImport, setShowImport] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all')
   const qc = useQueryClient()
   const items = useQuery({ queryKey: ['items'], queryFn: listItems })
   const add = useMutation({ mutationFn: createItem, onSuccess: () => qc.invalidateQueries({ queryKey: ['items'] }) })
   const adjust = useMutation({ mutationFn: ({ id, delta }:{id:string, delta:number}) => adjustStock(id, delta, delta>0?'inbound':'adjust'), onSuccess: () => qc.invalidateQueries({ queryKey: ['items'] }) })
 
+  const filteredItems = useMemo(() => {
+    if (!items.data) return []
+    
+    let filtered = items.data.filter((item: any) => {
+      const matchesSearch = searchTerm === '' || 
+        item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (item.location && item.location.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (item.tags && item.tags.some((tag: string) => tag.toLowerCase().includes(searchTerm.toLowerCase())))
+      
+      const matchesStockFilter = 
+        stockFilter === 'all' ||
+        (stockFilter === 'low' && item.stock <= item.min_stock && item.stock > 0) ||
+        (stockFilter === 'out' && item.stock <= 0)
+      
+      return matchesSearch && matchesStockFilter
+    })
+    
+    return filtered
+  }, [items.data, searchTerm, stockFilter])
+
+  const handleExportCSV = () => {
+    if (!items.data?.length) return
+    
+    const exportData = items.data.map((item: any) => ({
+      sku: item.sku,
+      name: item.name,
+      purchase_price: item.purchase_price,
+      sale_price: item.sale_price,
+      tax_rate: item.tax_rate,
+      location: item.location || '',
+      min_stock: item.min_stock,
+      stock: item.stock,
+      tags: Array.isArray(item.tags) ? item.tags.join(';') : ''
+    }))
+    
+    const filename = `inventauri-items-${new Date().toISOString().split('T')[0]}.csv`
+    exportToCSV(exportData, filename)
+  }
+
   return (
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Artikelverwaltung</h1>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setShowImport(!showImport)}
+            className="flex items-center gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            CSV Import
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleExportCSV}
+            disabled={!items.data?.length}
+            className="flex items-center gap-2"
+          >
+            <Download className="h-4 w-4" />
+            CSV Export
+          </Button>
+        </div>
       </div>
+
+      {showImport && <CSVImport />}
+
+      {/* Search and Filter Controls */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Search className="h-5 w-5" />
+            Suchen & Filtern
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex-1">
+              <Input
+                placeholder="Nach Name, SKU, Lagerort oder Tags suchen..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full"
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant={stockFilter === 'all' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setStockFilter('all')}
+              >
+                Alle ({items.data?.length || 0})
+              </Button>
+              <Button
+                variant={stockFilter === 'low' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setStockFilter('low')}
+                className="flex items-center gap-1"
+              >
+                <AlertTriangle className="h-3 w-3" />
+                Niedrig ({items.data?.filter((item: any) => item.stock <= item.min_stock && item.stock > 0).length || 0})
+              </Button>
+              <Button
+                variant={stockFilter === 'out' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setStockFilter('out')}
+              >
+                Leer ({items.data?.filter((item: any) => item.stock <= 0).length || 0})
+              </Button>
+            </div>
+          </div>
+          {searchTerm && (
+            <div className="mt-2 text-sm text-muted-foreground">
+              {filteredItems.length} von {items.data?.length || 0} Artikeln gefunden
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -52,7 +172,7 @@ export default function Items() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.data?.map((it:any) => (
+                {filteredItems?.map((it:any) => (
                   <TableRow key={it.id}>
                     <TableCell className="font-mono">{it.sku}</TableCell>
                     <TableCell>

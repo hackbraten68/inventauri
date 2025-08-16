@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { revenueSince, salesByItem, salesSeries, computeAbc } from '../api/analytics'
+import { exportToCSV } from '../lib/csv'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts'
+import { Download } from 'lucide-react'
 
 export default function Dashboard() {
   const { data: revenue } = useQuery({
@@ -23,10 +26,44 @@ export default function Dashboard() {
 
   const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8']
 
+  const handleExportSalesData = () => {
+    if (!topItems?.length) return
+    
+    const filename = `inventauri-sales-${new Date().toISOString().split('T')[0]}.csv`
+    exportToCSV(topItems, filename)
+  }
+
+  const handleExportRevenueData = () => {
+    if (!salesData?.length) return
+    
+    const filename = `inventauri-revenue-${new Date().toISOString().split('T')[0]}.csv`
+    exportToCSV(salesData, filename)
+  }
+
   return (
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={handleExportSalesData}
+            disabled={!topItems?.length}
+            className="flex items-center gap-2"
+          >
+            <Download className="h-4 w-4" />
+            Export Verkäufe
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleExportRevenueData}
+            disabled={!salesData?.length}
+            className="flex items-center gap-2"
+          >
+            <Download className="h-4 w-4" />
+            Export Umsatz
+          </Button>
+        </div>
       </div>
 
       {/* KPI Cards */}
