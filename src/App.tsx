@@ -5,6 +5,7 @@ import NavBar from './components/NavBar'
 import Items from './pages/Items'
 import Movements from './pages/Movements'
 import Dashboard from './pages/Dashboard'
+import POS from './pages/POS'
 import { supabase } from './lib/supabase'
 import { AuthContext } from './lib/useAuth'
 import { ThemeProvider } from './lib/useTheme'
@@ -21,6 +22,7 @@ function Router() {
   }, [])
   if (route.startsWith('#/movements')) return <Movements />
   if (route.startsWith('#/items')) return <Items />
+  if (route.startsWith('#/pos')) return <POS />
   return <Dashboard />
 }
 
@@ -28,7 +30,7 @@ export default function App() {
   return (
     <ThemeProvider defaultTheme="system" storageKey="inventauri-theme">
       <QueryClientProvider client={qc}>
-        <AuthContext.Provider value={{ signOut: () => supabase.auth.signOut() }}>
+        <AuthContext.Provider value={{ signOut: async () => { await supabase.auth.signOut() } }}>
           <AuthGate>
             <NavBar />
             <Router />

@@ -1,14 +1,34 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { itemSchema, type ItemInput } from '../lib/schema'
+import { listPOSLocations } from '../api/pos'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Store, Warehouse } from 'lucide-react'
 
-export default function ItemForm({ onSubmit }: { onSubmit: (data: ItemInput) => void }) {
-  const { register, handleSubmit, formState: { errors }, reset } = useForm<ItemInput>({ resolver: zodResolver(itemSchema) })
+interface ItemFormProps {
+  onSubmit: (data: ItemInput & { initial_location_id?: string; initial_stock?: number }) => void
+}
+
+export default function ItemForm({ onSubmit }: ItemFormProps) {
+  const { register, handleSubmit, formState: { errors }, reset, watch } = useForm<ItemInput & { initial_location_id?: string; initial_stock?: number }>({ 
+    resolver: zodResolver(itemSchema),
+    defaultValues: {
+      initial_stock: 0
+    }
+  })
+
+  const { data: locations } = useQuery({
+    queryKey: ['pos-locations'],
+    queryFn: listPOSLocations
+  })
+
+  const activeLocations = locations?.filter(l => l.is_active) || []
+  const selectedLocationId = watch('initial_location_id')
+  const selectedLocation = activeLocations.find(l => l.id === selectedLocationId)
 
   return (
     <form onSubmit={handleSubmit(d => { onSubmit(d); reset() })} className="space-y-6">
@@ -44,12 +64,6 @@ export default function ItemForm({ onSubmit }: { onSubmit: (data: ItemInput) => 
         </div>
         
         <div className="space-y-2">
-          <Label htmlFor="location">Lagerort</Label>
-          <Input id="location" placeholder="Lagerort" {...register('location')} />
-          {errors.location && <p className="text-sm text-destructive">{errors.location.message}</p>}
-        </div>
-        
-        <div className="space-y-2">
           <Label htmlFor="min_stock">Mindestbestand</Label>
           <Input id="min_stock" placeholder="0" type="number" {...register('min_stock')} />
           {errors.min_stock && <p className="text-sm text-destructive">{errors.min_stock.message}</p>}
@@ -59,6 +73,50 @@ export default function ItemForm({ onSubmit }: { onSubmit: (data: ItemInput) => 
           <Label htmlFor="tags">Tags (Komma-getrennt)</Label>
           <Input id="tags" placeholder="tag1, tag2, tag3" {...register('tags', { setValueAs: v => (v? String(v):'').split(',').map((s:string)=>s.trim()).filter(Boolean) })} />
           {errors.tags && <p className="text-sm text-destructive">{errors.tags.message}</p>}
+        </div>
+      </div>
+
+      {/* Location and Initial Stock Section */}
+      <div className="space-y-4 p-4 border rounded-lg bg-muted/50">
+        <h3 className="font-medium">Standort & Anfangsbestand</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="initial_location_id">Standort auswählen</Label>
+            <select
+              id="initial_location_id"
+              {...register('initial_location_id')}
+              className="w-full p-2 border rounded-md"
+            >
+              <option value="">Kein Standort (nur Artikel anlegen)</option>
+              {activeLocations.map(location => (
+                <option key={location.id} value={location.id}>
+                  {location.name} {location.is_warehouse ? '(Lager)' : '(POS)'}
+                </option>
+              ))}
+            </select>
+            {selectedLocation && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                {selectedLocation.is_warehouse ? <Warehouse className="h-4 w-4" /> : <Store className="h-4 w-4" />}
+                <span>{selectedLocation.name}</span>
+              </div>
+            )}
+          </div>
+          
+          {selectedLocationId && (
+            <div className="space-y-2">
+              <Label htmlFor="initial_stock">Anfangsbestand</Label>
+              <Input 
+                id="initial_stock" 
+                type="number" 
+                min="0" 
+                placeholder="0" 
+                {...register('initial_stock', { valueAsNumber: true })} 
+              />
+              <p className="text-xs text-muted-foreground">
+                Bestand wird dem ausgewählten Standort zugewiesen
+              </p>
+            </div>
+          )}
         </div>
       </div>
       

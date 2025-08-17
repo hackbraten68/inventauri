@@ -119,8 +119,10 @@ export default function CSVImport() {
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                <strong>CSV Format:</strong> sku, name, purchase_price, sale_price, tax_rate (optional), 
-                location (optional), min_stock (optional), tags (optional, semicolon-separated)
+                <strong>CSV Format:</strong> sku, name, purchase_price, sale_price, tax_rate (optional),
+                min_stock (optional), tags (optional, semicolon-separated)
+                <br />
+                Hinweis: Standort-Zuweisungen erfolgen jetzt über POS-Standorte und Transfers, nicht mehr per CSV-Spalte "location".
               </AlertDescription>
             </Alert>
           </div>

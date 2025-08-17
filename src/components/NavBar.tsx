@@ -23,6 +23,9 @@ export default function NavBar() {
             <a href="#/movements" className="transition-colors hover:text-foreground/80">
               Bewegungen
             </a>
+            <a href="#/pos" className="transition-colors hover:text-foreground/80">
+              POS
+            </a>
           </nav>
         </div>
         <div className="flex flex-1 items-center justify-between space-x-2 md:justify-end">

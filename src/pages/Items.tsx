@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listItems, createItem, adjustStock } from '../api/items'
+import { transferStock } from '../api/pos'
 import ItemForm from '../components/ItemForm'
 import CSVImport from '../components/CSVImport'
 import { exportToCSV } from '../lib/csv'
@@ -17,7 +18,30 @@ export default function Items() {
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all')
   const qc = useQueryClient()
   const items = useQuery({ queryKey: ['items'], queryFn: listItems })
-  const add = useMutation({ mutationFn: createItem, onSuccess: () => qc.invalidateQueries({ queryKey: ['items'] }) })
+  const add = useMutation({ 
+    mutationFn: async (data: any) => {
+      // Only send valid item columns to the DB
+      const { sku, name, purchase_price, sale_price, tax_rate, min_stock, tags, initial_location_id, initial_stock } = data
+      const item = await createItem({ sku, name, purchase_price, sale_price, tax_rate, min_stock, tags })
+      
+      // If location and initial stock are provided, transfer stock to that location
+      if (initial_location_id && initial_stock > 0) {
+        await transferStock({
+          item_id: item.id,
+          to_location_id: initial_location_id,
+          quantity: initial_stock,
+          reason: 'initial',
+          notes: 'Anfangsbestand bei Artikelerstellung'
+        })
+      }
+      
+      return item
+    }, 
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['items'] })
+      qc.invalidateQueries({ queryKey: ['stock-transfers'] })
+    }
+  })
   const adjust = useMutation({ mutationFn: ({ id, delta }:{id:string, delta:number}) => adjustStock(id, delta, delta>0?'inbound':'adjust'), onSuccess: () => qc.invalidateQueries({ queryKey: ['items'] }) })
 
   const filteredItems = useMemo(() => {
@@ -27,7 +51,6 @@ export default function Items() {
       const matchesSearch = searchTerm === '' || 
         item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (item.location && item.location.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (item.tags && item.tags.some((tag: string) => tag.toLowerCase().includes(searchTerm.toLowerCase())))
       
       const matchesStockFilter = 
@@ -50,7 +73,6 @@ export default function Items() {
       purchase_price: item.purchase_price,
       sale_price: item.sale_price,
       tax_rate: item.tax_rate,
-      location: item.location || '',
       min_stock: item.min_stock,
       stock: item.stock,
       tags: Array.isArray(item.tags) ? item.tags.join(';') : ''
@@ -99,7 +121,7 @@ export default function Items() {
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1">
               <Input
-                placeholder="Nach Name, SKU, Lagerort oder Tags suchen..."
+                placeholder="Nach Name, SKU oder Tags suchen..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full"
@@ -167,7 +189,6 @@ export default function Items() {
                   <TableHead>Name</TableHead>
                   <TableHead>Lagerbestand</TableHead>
                   <TableHead>Mindestbestand</TableHead>
-                  <TableHead>Lagerort</TableHead>
                   <TableHead>Aktionen</TableHead>
                 </TableRow>
               </TableHeader>
@@ -192,7 +213,6 @@ export default function Items() {
                       </span>
                     </TableCell>
                     <TableCell>{it.min_stock}</TableCell>
-                    <TableCell>{it.location ?? '-'}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Button

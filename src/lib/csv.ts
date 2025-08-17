@@ -121,9 +121,6 @@ export function validateItemCSV(rows: string[][]): { valid: boolean; errors: str
               if (!isNaN(taxRate)) item.tax_rate = taxRate
             }
             break
-          case 'location':
-            if (value) item.location = value
-            break
           case 'min_stock':
             if (value) {
               const minStock = parseInt(value)
